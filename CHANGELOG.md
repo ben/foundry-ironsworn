@@ -6,6 +6,14 @@
 - Track "+1 on your next move" bonuses on character sheets. Moves that grant one (e.g. Secure an Advantage, Gain Ground) get a button on the roll card to add it, and the roll dialog offers pending bonuses on action rolls, removing them once spent.
 - Roll cards offer buttons for the plain gains a move outcome gives, like "+2 momentum" or "+1 spirit", including "choose one / choose two" options ([#366](https://github.com/ben/foundry-ironsworn/issues/366))
 
+## 1.28.5
+
+- Fix typos in Lodestar pack IDs ([#1104](https://github.com/ben/foundry-ironsworn/pull/1104))
+
+## 1.28.4
+
+- Fix the "enter" key breaking foundry's UI ([#1103](https://github.com/ben/foundry-ironsworn/pull/1103))
+
 ## 1.28.3
 
 - Fix wraparound for text in asset Options field.
