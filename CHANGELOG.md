@@ -2,6 +2,8 @@
 
 ## Next Release
 
+- Show and set combat position on the character sheets: in control / in a bad spot (Starforged), or initiative (Ironsworn). Combat move results in chat get a button to set it.
+
 ## 1.28.5
 
 - Fix typos in Lodestar pack IDs ([#1104](https://github.com/ben/foundry-ironsworn/pull/1104))
