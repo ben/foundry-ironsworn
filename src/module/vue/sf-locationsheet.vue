@@ -45,12 +45,21 @@
 					@change="klassChanged"
 				>
 					<option
-						v-for="opt in klassOptions"
+						v-for="opt in ungroupedKlassOptions"
 						:key="opt.value"
 						:value="opt.value"
 					>
 						{{ opt.label }}
 					</option>
+					<optgroup
+						v-for="[group, opts] in klassOptionGroups"
+						:key="group"
+						:label="group"
+					>
+						<option v-for="opt in opts" :key="opt.value" :value="opt.value">
+							{{ opt.label }}
+						</option>
+					</optgroup>
 				</select>
 				<IronBtn
 					block
@@ -222,6 +231,8 @@ for (const ruleset of IronswornSettings.enabledRulesets) {
 }
 
 function randomImage(subtype, klass): string | void {
+	const option = klassOptions.value.find((x) => x.value === klass)
+	if (option?.img) return option.img
 	if (subtype === 'planet') {
 		const name = klass.capitalize()
 		const i = Math.floor(Math.random() * 2) + 1
@@ -260,9 +271,35 @@ function randomImage(subtype, klass): string | void {
 	}
 }
 
-type KlassOption = { value: string; label: string; imgKey?: string }
+type KlassOption = {
+	value: string
+	label: string
+	imgKey?: string
+	img?: string
+	nameTable?: string
+	group?: string
+}
+// Modules can add location types: push KlassOptions onto `options` in an 'ironswornLocationKlassOptions' hook,
+// setting `group` to list them under a heading
 const klassOptions = computed((): KlassOption[] => {
-	switch (props.data.actor.system.subtype) {
+	const { subtype } = props.data.actor.system
+	const options = defaultKlassOptions(subtype)
+	Hooks.call('ironswornLocationKlassOptions', { subtype, options })
+	return options
+})
+const ungroupedKlassOptions = computed(() =>
+	klassOptions.value.filter((x) => !x.group)
+)
+const klassOptionGroups = computed(() => {
+	const groups = new Map<string, KlassOption[]>()
+	for (const opt of klassOptions.value) {
+		if (opt.group)
+			groups.set(opt.group, [...(groups.get(opt.group) ?? []), opt])
+	}
+	return [...groups].sort(([a], [b]) => a.localeCompare(b))
+})
+function defaultKlassOptions(subtype: string): KlassOption[] {
+	switch (subtype) {
 		case 'planet':
 			return [
 				{ value: 'desert', label: 'Desert World' },
@@ -367,19 +404,36 @@ const klassOptions = computed((): KlassOption[] => {
 		default:
 			return []
 	}
-})
+}
 
 interface OracleSpec {
 	title: string
 	dsid: string
+	uuid?: string
 	qty?: string
 	fl?: boolean
 	requiresKlass?: boolean
 }
+// Modules can add or replace oracle rows in an 'ironswornLocationOracles' hook; an OracleSpec with a `uuid` rolls that table
 const oracles = computed((): OracleSpec[][] => {
 	const { subtype, klass } = props.data.actor.system
+	const region = state.region
+	const rows = defaultOracles(subtype, klass, region)
+	Hooks.call('ironswornLocationOracles', {
+		subtype,
+		klass,
+		region,
+		oracles: rows
+	})
+	return rows
+})
+function defaultOracles(
+	subtype: string,
+	klass: string | null,
+	region: string
+): OracleSpec[][] {
 	const kc = klass
-	const rc = state.region
+	const rc = region
 	switch (subtype) {
 		case 'planet':
 			return [
@@ -671,7 +725,7 @@ const oracles = computed((): OracleSpec[][] => {
 		default:
 			return []
 	}
-})
+}
 
 const firstLookWillRandomizeKlass = computed(() => {
 	return !props.data.actor.system.klass
@@ -681,6 +735,8 @@ const canRandomizeName = computed(() => {
 	const { subtype, klass } = props.data.actor.system
 
 	if (subtype === 'planet') {
+		if (klassOptions.value.find((x) => x.value === klass)?.nameTable)
+			return true
 		const kc = klass ?? ''
 		const dskey = `oracle_rollable:starforged/planet/${kc}/name`
 		const obj = IdParser.get(dskey)
@@ -789,9 +845,14 @@ async function randomizeName() {
 	let name
 	if (subtype === 'planet') {
 		const kc = klass ?? ''
-		const table = await OracleTable.getByDsId(
-			`oracle_rollable:starforged/planet/${kc}/name`
-		)
+		const nameTable = klassOptions.value.find(
+			(x) => x.value === klass
+		)?.nameTable
+		const table = nameTable
+			? ((await fromUuid(nameTable)) as OracleTable | null) ?? undefined
+			: await OracleTable.getByDsId(
+					`oracle_rollable:starforged/planet/${kc}/name`
+			  )
 		name = await drawAndReturnResult(table)
 	} else if (subtype === 'settlement') {
 		const table = await OracleTable.getByDsId(
@@ -833,7 +894,13 @@ async function randomizeKlass() {
 		tableKey = 'oracle_rollable:sundered_isles/settlement/location'
 	}
 
-	const table = await OracleTable.getByDsId(tableKey)
+	// Modules can roll their own type table by setting `table` to a RollTable UUID in an 'ironswornLocationKlassTable' hook
+	const hookData = { subtype, table: tableKey }
+	Hooks.call('ironswornLocationKlassTable', hookData)
+	const table =
+		hookData.table === tableKey
+			? await OracleTable.getByDsId(tableKey)
+			: ((await fromUuid(hookData.table)) as OracleTable | null) ?? undefined
 	const rawText = await drawAndReturnResult(table)
 	if (!rawText) return
 
@@ -855,7 +922,9 @@ async function rollFirstLook() {
 }
 
 async function rollOracle(oracle: OracleSpec) {
-	const table = await OracleTable.getByDsId(oracle.dsid)
+	const table = oracle.uuid
+		? ((await fromUuid(oracle.uuid)) as OracleTable | null) ?? undefined
+		: await OracleTable.getByDsId(oracle.dsid)
 	const drawText = await drawAndReturnResult(table)
 	if (!drawText) {
 		return

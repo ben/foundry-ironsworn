@@ -2,6 +2,8 @@
 
 ## Next Release
 
+- Add `ironswornLocationKlassOptions`, `ironswornLocationOracles` and `ironswornLocationKlassTable` hooks so modules can add location types (such as new planet classes) and their oracles to the location sheet; a module type with a `group` is listed under that heading
+
 ## 1.28.5
 
 - Fix typos in Lodestar pack IDs ([#1104](https://github.com/ben/foundry-ironsworn/pull/1104))
