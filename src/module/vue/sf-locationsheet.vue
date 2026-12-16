@@ -45,12 +45,21 @@
 					@change="klassChanged"
 				>
 					<option
-						v-for="opt in klassOptions"
+						v-for="opt in ungroupedKlassOptions"
 						:key="opt.value"
 						:value="opt.value"
 					>
 						{{ opt.label }}
 					</option>
+					<optgroup
+						v-for="[group, opts] in klassOptionGroups"
+						:key="group"
+						:label="group"
+					>
+						<option v-for="opt in opts" :key="opt.value" :value="opt.value">
+							{{ opt.label }}
+						</option>
+					</optgroup>
 				</select>
 				<IronBtn
 					block
@@ -268,13 +277,26 @@ type KlassOption = {
 	imgKey?: string
 	img?: string
 	nameTable?: string
+	group?: string
 }
-// Modules can add location types: push KlassOptions onto `options` in an 'ironswornLocationKlassOptions' hook
+// Modules can add location types: push KlassOptions onto `options` in an 'ironswornLocationKlassOptions' hook,
+// setting `group` to list them under a heading
 const klassOptions = computed((): KlassOption[] => {
 	const { subtype } = props.data.actor.system
 	const options = defaultKlassOptions(subtype)
 	Hooks.call('ironswornLocationKlassOptions', { subtype, options })
 	return options
+})
+const ungroupedKlassOptions = computed(() =>
+	klassOptions.value.filter((x) => !x.group)
+)
+const klassOptionGroups = computed(() => {
+	const groups = new Map<string, KlassOption[]>()
+	for (const opt of klassOptions.value) {
+		if (opt.group)
+			groups.set(opt.group, [...(groups.get(opt.group) ?? []), opt])
+	}
+	return [...groups].sort(([a], [b]) => a.localeCompare(b))
 })
 function defaultKlassOptions(subtype: string): KlassOption[] {
 	switch (subtype) {
