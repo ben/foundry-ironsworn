@@ -144,10 +144,15 @@ export class CreateActorDialog extends HandlebarsApplicationMixin(ApplicationV2)
 	async _characterCreate(ev: MouseEvent) {
 		ev.preventDefault()
 		const img = (ev.currentTarget as HTMLElement).dataset.img || undefined
-		const table = await OracleTable.getByDsId(
-			'oracle_rollable:classic/name/ironlander'
-		)
-		const drawResult = await table?.draw({ displayChat: false })
+		// Modules can swap in their own name table (a RollTable UUID) in an 'ironswornCharacterNameTables' hook
+		const data = {
+			ruleset: 'classic',
+			name: 'oracle_rollable:classic/name/ironlander',
+		}
+		Hooks.call('ironswornCharacterNameTables', data)
+		const [drawResult] = await OracleTable.ask([data.name], {
+			displayChat: false,
+		})
 		void this._createWithFolder(
 			drawResult?.results[0]?.description ||
 				game.i18n.localize(CONFIG.Actor.typeLabels.character),
@@ -246,11 +251,15 @@ export class CreateActorDialog extends HandlebarsApplicationMixin(ApplicationV2)
 	}
 
 	async _randomStarforgedName(): Promise<string | undefined> {
+		// Modules can swap in their own name tables (RollTable UUIDs) in an 'ironswornCharacterNameTables' hook
+		const data = {
+			ruleset: 'starforged',
+			given: 'oracle_rollable:starforged/character/name/given_name',
+			family: 'oracle_rollable:starforged/character/name/family_name',
+		}
+		Hooks.call('ironswornCharacterNameTables', data)
 		const [givenName, familyName] = await OracleTable.ask(
-			[
-				'oracle_rollable:starforged/character/name/given_name',
-				'oracle_rollable:starforged/character/name/family_name',
-			],
+			[data.given, data.family],
 			{ displayChat: false }
 		)
 		return `${givenName?.results[0]?.description} ${familyName?.results[0]?.description}`

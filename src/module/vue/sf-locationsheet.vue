@@ -150,7 +150,7 @@
 
 <script setup lang="ts">
 import SheetHeaderBasic from './sheet-header-basic.vue'
-import { flatten } from 'lodash-es'
+import { castArray, flatten, sample } from 'lodash-es'
 import { provide, computed, reactive, inject } from 'vue'
 import { $ActorKey, ActorKey } from './provisions'
 import { OracleTable } from '../roll-table/oracle-table'
@@ -276,7 +276,7 @@ type KlassOption = {
 	label: string
 	imgKey?: string
 	img?: string
-	nameTable?: string
+	nameTable?: string | string[]
 	group?: string
 }
 // Modules can add location types: push KlassOptions onto `options` in an 'ironswornLocationKlassOptions' hook,
@@ -410,11 +410,13 @@ interface OracleSpec {
 	title: string
 	dsid: string
 	uuid?: string
+	uuids?: string[]
 	qty?: string
 	fl?: boolean
 	requiresKlass?: boolean
 }
-// Modules can add or replace oracle rows in an 'ironswornLocationOracles' hook; an OracleSpec with a `uuid` rolls that table
+// Modules can add or replace oracle rows in an 'ironswornLocationOracles' hook; an OracleSpec with a `uuid` rolls that table,
+// one with `uuids` rolls one of them at random
 const oracles = computed((): OracleSpec[][] => {
 	const { subtype, klass } = props.data.actor.system
 	const region = state.region
@@ -733,10 +735,9 @@ const firstLookWillRandomizeKlass = computed(() => {
 
 const canRandomizeName = computed(() => {
 	const { subtype, klass } = props.data.actor.system
+	if (klassOptions.value.find((x) => x.value === klass)?.nameTable) return true
 
 	if (subtype === 'planet') {
-		if (klassOptions.value.find((x) => x.value === klass)?.nameTable)
-			return true
 		const kc = klass ?? ''
 		const dskey = `oracle_rollable:starforged/planet/${kc}/name`
 		const obj = IdParser.get(dskey)
@@ -842,17 +843,22 @@ async function drawAndReturnResult(
 
 async function randomizeName() {
 	const { subtype, klass } = props.data.actor.system
+	// A module's type option can name its own table, or several to pick one from at random
+	const nameTable = sample(
+		castArray(
+			klassOptions.value.find((x) => x.value === klass)?.nameTable ?? []
+		)
+	)
 	let name
-	if (subtype === 'planet') {
+	if (nameTable) {
+		const table =
+			((await fromUuid(nameTable)) as OracleTable | null) ?? undefined
+		name = await drawAndReturnResult(table)
+	} else if (subtype === 'planet') {
 		const kc = klass ?? ''
-		const nameTable = klassOptions.value.find(
-			(x) => x.value === klass
-		)?.nameTable
-		const table = nameTable
-			? ((await fromUuid(nameTable)) as OracleTable | null) ?? undefined
-			: await OracleTable.getByDsId(
-					`oracle_rollable:starforged/planet/${kc}/name`
-			  )
+		const table = await OracleTable.getByDsId(
+			`oracle_rollable:starforged/planet/${kc}/name`
+		)
 		name = await drawAndReturnResult(table)
 	} else if (subtype === 'settlement') {
 		const table = await OracleTable.getByDsId(
@@ -922,8 +928,9 @@ async function rollFirstLook() {
 }
 
 async function rollOracle(oracle: OracleSpec) {
-	const table = oracle.uuid
-		? ((await fromUuid(oracle.uuid)) as OracleTable | null) ?? undefined
+	const uuid = sample(oracle.uuids) ?? oracle.uuid
+	const table = uuid
+		? ((await fromUuid(uuid)) as OracleTable | null) ?? undefined
 		: await OracleTable.getByDsId(oracle.dsid)
 	const drawText = await drawAndReturnResult(table)
 	if (!drawText) {

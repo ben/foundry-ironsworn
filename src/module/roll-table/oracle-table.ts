@@ -2,6 +2,7 @@ import type { RollTableDataConstructorData } from '@league-of-foundry-developers
 import type { ConfiguredFlags } from '@league-of-foundry-developers/foundry-vtt-types/src/types/helperTypes'
 import { compact, max } from 'lodash-es'
 import type { IronswornActor } from '../actor/actor'
+import type { IronswornItem } from '../item/item'
 import { getPackAndIndexForCompendiumKey, IdParser } from '../datasworn2'
 import {
 	findPathToNodeByTableUuid,
@@ -66,6 +67,22 @@ export class OracleTable extends RollTable {
 		return index?.find((entry) => {
 			return entry.flags?.['foundry-ironsworn']?.dsid === dsid
 		})
+	}
+
+	/**
+	 * The oracles a move offers. Modules can add their own in an 'ironswornMoveOracles' hook by pushing
+	 * `{ name, uuids }` onto `oracles`; an oracle with several tables rolls one of them at random.
+	 */
+	static async forMove(
+		move: IronswornItem<'sfmove'>,
+		dsids: string[] = move.system.dsOracleIds ?? []
+	): Promise<Array<{ name: string; uuids: string[] }>> {
+		const tables = compact(
+			await Promise.all(dsids.map(async (x) => await OracleTable.getByDsId(x)))
+		)
+		const oracles = tables.map((t) => ({ name: t.name ?? '', uuids: [t.uuid] }))
+		Hooks.call('ironswornMoveOracles', { move, oracles })
+		return oracles
 	}
 
 	static async getByDsId(

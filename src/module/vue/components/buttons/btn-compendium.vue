@@ -21,7 +21,11 @@ interface Props extends /* @vue-ignore */ PropsOf<typeof IronBtn> {
 const props = defineProps<Props>()
 
 async function openCompendium() {
-	const pack = game.packs?.get(`foundry-ironsworn.${props.compendium}`)
+	// A key with a package prefix ('my-module.pack') names another package's compendium
+	const id = props.compendium.includes('.')
+		? props.compendium
+		: `foundry-ironsworn.${props.compendium}`
+	const pack = game.packs?.get(id)
 	pack?.render(true)
 }
 </script>

@@ -10,6 +10,8 @@ import { SourceData } from '../fields/utils'
 export interface LocalEmitterEvents extends Record<EventType, unknown> {
 	closeApp: void
 	activateTab: string
+	/** The move sheet's move list has rendered its categories */
+	movesRendered: undefined
 }
 export type LocalEmitter = Emitter<LocalEmitterEvents>
 export const $LocalEmitterKey = Symbol(

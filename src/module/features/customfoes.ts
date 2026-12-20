@@ -1,4 +1,5 @@
 import type { Datasworn } from '@datasworn-community/core'
+import { moduleCompendiumGroups } from './module-compendiums'
 type Npc = Datasworn.Npc
 type NpcCollection = Datasworn.NpcCollection
 import { compact, flatten } from 'lodash-es'
@@ -82,21 +83,43 @@ export async function createFoeTree(): Promise<DisplayFoeRuleset[]> {
 					return undefined
 				}
 
+				// Modules' foe compendiums, one category per folder; a foe's rank is its progress track's
+				const moduleCategories = (
+					await moduleCompendiumGroups('foe', rskey, ['items'])
+				).map(
+					(group): DisplayFoeCategory => ({
+						displayName: group.title,
+						description: '',
+						foes: group.entries.map((entry) => ({
+							displayName: entry.name,
+							uuid: entry.uuid,
+							img: entry.img ?? '',
+							rank:
+								entry.items?.find((item) => item.type === 'progress')?.system
+									?.rank ?? 1,
+							isVariant: false
+						}))
+					})
+				)
+
 				return {
 					displayName: game.i18n.localize(`IRONSWORN.RULESETS.${rskey}`),
-					categories: Object.values(rs?.npcs ?? {}).map((cat) => ({
-						displayName: game.i18n.localize(
-							`IRONSWORN.NpcCategories.${cat.name}.Name`
-						),
-						description: game.i18n.localize(
-							`IRONSWORN.NpcCategories.${cat.name}.Description`
-						),
-						foes: flatten(
-							Object.values(cat.contents).map((n) =>
-								displayFoesForNpc(index, n)
+					categories: [
+						...Object.values(rs?.npcs ?? {}).map((cat) => ({
+							displayName: game.i18n.localize(
+								`IRONSWORN.NpcCategories.${cat.name}.Name`
+							),
+							description: game.i18n.localize(
+								`IRONSWORN.NpcCategories.${cat.name}.Description`
+							),
+							foes: flatten(
+								Object.values(cat.contents).map((n) =>
+									displayFoesForNpc(index, n)
+								)
 							)
-						)
-					}))
+						})),
+						...moduleCategories
+					]
 				}
 			})
 		)
