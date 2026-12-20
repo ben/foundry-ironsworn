@@ -13,6 +13,47 @@ export class SFCharacterMoveSheet extends VueAppMixin(ApplicationV2) {
 		options?: object
 	) {
 		super(options ?? {})
+		this.localEmitter.on('movesRendered', () => {
+			requestAnimationFrame(() => {
+				this.fitCategoryTitles()
+			})
+			// A title measured in a fallback font can come out narrower than in the sheet's own font
+			void document.fonts.ready.then(() => {
+				this.fitCategoryTitles()
+			})
+		})
+	}
+
+	/**
+	 * Widen the sheet so that no move category title wraps, such as a long module category. It only ever grows the
+	 * sheet, never past the right edge of the screen, and only when the move list first renders, so a width the user
+	 * sets by resizing is kept.
+	 */
+	fitCategoryTitles() {
+		const element = this.element as HTMLElement | undefined
+		if (element == null) return
+		const toggles = [
+			...element.querySelectorAll<HTMLElement>(
+				'.list-block > .list-block-header .toggle-wrapper > button'
+			)
+		]
+		// A title's button stretches to fit its text, and so do the boxes around it, all the way up to the window,
+		// which clips them. So the sheet has to widen by as much as the widest button grows once its title is on one
+		// line.
+		const wrapped = toggles.map((toggle) => toggle.getBoundingClientRect().width)
+		const whiteSpaces = toggles.map((toggle) => toggle.style.whiteSpace)
+		for (const toggle of toggles) toggle.style.whiteSpace = 'nowrap'
+		const oneLine = toggles.map((toggle) => toggle.getBoundingClientRect().width)
+		toggles.forEach((toggle, i) => {
+			toggle.style.whiteSpace = whiteSpaces[i]
+		})
+		const extra = Math.max(0, ...oneLine.map((width, i) => width - wrapped[i]))
+		if (extra <= 0) return
+
+		const { width, left } = this.position as { width: number; left: number }
+		const maxWidth = window.innerWidth - (left ?? 0) - 10
+		const fitted = Math.min(Math.ceil(width + extra + 2), maxWidth)
+		if (fitted > width) this.setPosition({ width: fitted })
 	}
 
 	static DEFAULT_OPTIONS = {

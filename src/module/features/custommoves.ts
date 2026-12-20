@@ -3,6 +3,7 @@ import {
 	DataswornTree,
 	getPackAndIndexForCompendiumKey
 } from '../datasworn2'
+import { moduleCompendiumGroups } from './module-compendiums'
 import { DataswornRulesetKey, IronswornSettings } from '../helpers/settings'
 import type { Datasworn } from '@datasworn-community/core'
 type Move = Datasworn.Move
@@ -111,12 +112,41 @@ function customFolderMoveCategory(): DisplayMoveRuleset | undefined {
 	}
 }
 
+/** Modules' move compendiums for a ruleset, one category per folder. */
+async function moduleMoveCategories(
+	rsKey: DataswornRulesetKey
+): Promise<DisplayMoveCategory[]> {
+	const groups = await moduleCompendiumGroups('move', rsKey, [
+		'system.Trigger',
+		'system.dsOracleIds'
+	])
+	return groups.map((group) => ({
+		displayName: group.title,
+		color: group.color,
+		moves: group.entries.map((entry) => ({
+			displayName: entry.name,
+			uuid: entry.uuid,
+			color: null,
+			isRollable: moveTriggerIsRollable(
+				entry.system?.Trigger as SFMoveModel['Trigger'] | undefined
+			),
+			oracles: entry.system?.dsOracleIds ?? [],
+			triggerText: entry.system?.Trigger?.Text
+		}))
+	}))
+}
+
 export async function createMergedMoveTree(): Promise<DisplayMoveRuleset[]> {
 	// Pre-load compendium indexes
 	await Promise.all(IronswornSettings.enabledRulesets.map(ensureIndex))
 	return compact([
 		...(await Promise.all(
-			IronswornSettings.enabledRulesets.map(createMoveTreeForRuleset)
+			IronswornSettings.enabledRulesets.map(async (rsKey) => {
+				const ruleset = await createMoveTreeForRuleset(rsKey)
+				// Kept out of createMoveTreeForRuleset, which the Delve site sheet uses for its own moves
+				ruleset.categories.push(...(await moduleMoveCategories(rsKey)))
+				return ruleset
+			})
 		)),
 		customFolderMoveCategory()
 	])

@@ -41,6 +41,14 @@
 					class="inset"
 					block
 					:text="$t('IRONSWORN.OpenCompendium')" />
+				<btn-compendium
+					v-for="extra in extraCompendiums"
+					:key="extra.pack"
+					:compendium="extra.pack"
+					style="padding: 0 2em"
+					class="inset"
+					block
+					:text="extra.label" />
 			</div>
 		</div>
 	</DropTarget>
@@ -69,6 +77,14 @@ const $actor = inject($ActorKey)
 const actor = inject(ActorKey) as Ref
 const editMode = computed(() => {
 	return actor.value.flags['foundry-ironsworn']?.['edit-mode']
+})
+
+// Modules can offer their own compendiums of themes or domains: push { pack, label } onto `compendiums` in an
+// 'ironswornSiteCompendiums' hook, where `pack` is the full compendium id ('my-module.my-themes')
+const extraCompendiums: Array<{ pack: string; label: string }> = []
+Hooks.call('ironswornSiteCompendiums', {
+	itemType: props.itemType,
+	compendiums: extraCompendiums
 })
 
 function foundryitem() {

@@ -17,7 +17,7 @@
 
 <script setup lang="ts">
 import { ref, provide } from 'vue'
-import { uniq, compact } from 'lodash-es'
+import { uniq } from 'lodash-es'
 import { IronswornItem } from '../../../item/item'
 import { OracleTable } from '../../../roll-table/oracle-table'
 import { ItemKey, $ItemKey } from '../../provisions.js'
@@ -40,16 +40,9 @@ const oracleDsIds = uniq([
 	...(foundryMove?.system?.dsOracleIds ?? []),
 	...Object.values(props.move.ds?.oracles ?? {}).map((x) => x._id)
 ])
-const oracleNodes: IOracleTreeNode[] = await Promise.all(
-	oracleDsIds.map(async (oid) => {
-		const t = await OracleTable.getByDsId(oid)
-		return {
-			displayName: t?.name ?? '(missing)',
-			tables: compact([t?.uuid]),
-			children: []
-		}
-	})
-)
+const oracleNodes: IOracleTreeNode[] = (
+	await OracleTable.forMove(foundryMove, oracleDsIds)
+).map((o) => ({ displayName: o.name, tables: o.uuids, children: [] }))
 </script>
 
 <style lang="scss" module>

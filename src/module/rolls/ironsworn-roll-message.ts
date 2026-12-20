@@ -1,5 +1,5 @@
 import type { DFIOutcomeInfo, DFRollMethod } from '../item/types'
-import { compact, fromPairs, isUndefined, kebabCase } from 'lodash-es'
+import { compact, fromPairs, isUndefined, kebabCase, sample } from 'lodash-es'
 import { IronswornRoll } from '.'
 import { IronswornActor } from '../actor/actor'
 import { OracleTable } from '../roll-table/oracle-table'
@@ -324,11 +324,10 @@ export class IronswornRollMessage {
 		const move = await this.roll.moveItem
 		if (move?.type !== 'sfmove') return {}
 
-		const system = move.system
-		const dsids = system.dsOracleIds ?? []
-		const nextOracles = compact(
-			await Promise.all(dsids.map((x) => OracleTable.getByDsId(x)))
-		)
+		const nextOracles = (await OracleTable.forMove(move)).map((o) => ({
+			name: o.name,
+			uuid: sample(o.uuids)
+		}))
 		return { nextOracles }
 	}
 }

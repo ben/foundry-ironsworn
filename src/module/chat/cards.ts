@@ -1,4 +1,4 @@
-import { compact, flatten } from 'lodash-es'
+import { compact, flatten, sample } from 'lodash-es'
 import type { IronswornItem } from '../item/item'
 import { IronswornRollMessage } from '../rolls'
 import { ChallengeResolutionDialog } from '../rolls/challenge-resolution-dialog'
@@ -25,9 +25,7 @@ export class IronswornChatCard {
 			const fItem = (await fromUuid(uuid)) as IronswornItem<'sfmove'>
 			if (fItem?.type !== 'sfmove') return []
 
-			const system = fItem.system
-			const oracleIds = system.dsOracleIds ?? []
-			return await Promise.all(oracleIds.map((x) => OracleTable.getByDsId(x)))
+			return await OracleTable.forMove(fItem)
 		})
 		const tables = compact(flatten(await Promise.all(maybeTablePromises)))
 		if (tables.length === 0) return
@@ -36,9 +34,9 @@ export class IronswornChatCard {
 			html[0],
 			`.chat-message`,
 			tables.map((t) => ({
-				name: t.name ?? '',
+				name: t.name,
 				icon: '<i class="isicon-oracle inline"></i>',
-				callback: async () => await t.draw()
+				callback: async () => await OracleTable.ask(sample(t.uuids) ?? [])
 			})),
 			{jQuery: false}
 		)

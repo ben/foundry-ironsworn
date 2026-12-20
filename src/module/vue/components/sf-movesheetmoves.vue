@@ -56,12 +56,21 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, provide, reactive, ref } from 'vue'
+import {
+	computed,
+	inject,
+	nextTick,
+	onMounted,
+	provide,
+	reactive,
+	ref
+} from 'vue'
 import type { DisplayMoveCategory } from '../../features/custommoves'
 import { createMergedMoveTree } from '../../features/custommoves'
 import SfMoveCategoryRows from './sf-move-category-rows.vue'
 import SfMoverow from './move/sf-moverow.vue'
 import IronBtn from './buttons/iron-btn.vue'
+import { $LocalEmitterKey } from '../provisions.js'
 
 const state = reactive({
 	searchQuery: '',
@@ -105,6 +114,10 @@ const filteredMoveTree = computed(() => {
 		})
 		.filter((ruleset) => ruleset.categories.length > 0)
 })
+
+// Lets the move sheet fit its width to the category titles once they are on screen
+const $localEmitter = inject($LocalEmitterKey, undefined)
+onMounted(() => $localEmitter?.emit('movesRendered'))
 
 function clearSearch() {
 	searchQuery.value = ''

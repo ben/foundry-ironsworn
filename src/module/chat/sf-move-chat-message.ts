@@ -1,14 +1,13 @@
-import { compact } from 'lodash-es'
+import { sample } from 'lodash-es'
 import type { IronswornItem } from '../item/item'
 import { OracleTable } from '../roll-table/oracle-table'
 import { IronswornHandlebarsHelpers } from '../helpers/handlebars'
 
 export async function createSfMoveChatMessage(move: IronswornItem<'sfmove'>) {
-	const { dsOracleIds } = move.system
-
-	const nextOracles = compact(
-		await Promise.all(dsOracleIds.map((x) => OracleTable.getByDsId(x)))
-	)
+	const nextOracles = (await OracleTable.forMove(move)).map((o) => ({
+		name: o.name,
+		uuid: sample(o.uuids)
+	}))
 
 	const renderedText = await IronswornHandlebarsHelpers.enrichMarkdown(
 		move.system.Text

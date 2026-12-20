@@ -1,4 +1,5 @@
 import type { Datasworn } from '@datasworn-community/core'
+import { moduleCompendiumGroups } from './module-compendiums'
 type Asset = Datasworn.Asset
 type AssetCollection = Datasworn.AssetCollection
 import { compact } from 'lodash-es'
@@ -62,9 +63,22 @@ export async function createMergedAssetTree(): Promise<DisplayAsssetRuleset[]> {
 				const { pack, index } = await getPackAndIndexForCompendiumKey(rsKey, 'asset')
 				if (!pack || !index) return undefined
 
+				// Modules' asset compendiums, one category per folder
+				const moduleCategories = (await moduleCompendiumGroups('asset', rsKey)).map(
+					(group): DisplayAssetCategory => ({
+						title: group.title,
+						expanded: false,
+						assets: group.entries.map((entry) => ({
+							uuid: entry.uuid,
+							assetFetcher: async () =>
+								(await group.pack.getDocument(entry._id as string)) as IronswornItem
+						}))
+					})
+				)
+
 				return {
 					title: game.i18n.localize(`IRONSWORN.RULESETS.${rsKey}`),
-					categories: Object.values(rs.assets).map((cat) => {
+					categories: [...Object.values(rs.assets).map((cat) => {
 						return {
 							ds: cat,
 							title: i18n(cat.name, 'Title'),
@@ -76,7 +90,7 @@ export async function createMergedAssetTree(): Promise<DisplayAsssetRuleset[]> {
 								return [{ ds: asset, ...entry }]
 							})
 						}
-					})
+					}), ...moduleCategories]
 				}
 			})
 		)
